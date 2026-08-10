@@ -1,0 +1,25 @@
+project:
+  name: lantern
+  displayName: Lantern
+  repo: davidpoxon/lantern
+layout:
+  type: single-repo
+components:
+  lantern:
+    plugin:
+      id: process
+    config:
+      command: node server.mjs
+      env:
+        PORT: "{{ports.lantern}}"
+ports:
+  lantern:
+    base: 4700
+tools:
+  - type: browser
+    name: Lantern
+    icon: globe
+    url: "{{urls.lantern}}"
+    requires: lantern
+benches:
+  max: 6
