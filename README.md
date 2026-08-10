@@ -19,7 +19,7 @@ That is the whole thing. There is no `package.json`, no install step and no buil
 imports `node:http` and nothing else. Open <http://127.0.0.1:4700/> and the page tells you which
 instance answered.
 
-The server binds to `127.0.0.1` only and answers `GET /`. Every other path is a 404. `SIGINT` and
+The server binds to `127.0.0.1` only and answers `GET /`. Every other path renders a 404 page in the same palette. `SIGINT` and
 `SIGTERM` shut it down cleanly, so a supervisor can stop it without leaving the port held.
 
 ## Configuration

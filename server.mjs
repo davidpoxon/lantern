@@ -74,21 +74,21 @@ function escapeHtml(value) {
   );
 }
 
-function renderPage(identity) {
-  const { name, bg, ink, label, figure, port, bench } = identity;
-  // When there is no bench number the port is already the headline figure, so
-  // repeating it underneath would just be noise.
-  const footer = bench === null ? '' : `\n  <div class="port">PORT ${escapeHtml(port)}</div>`;
-  // One self-contained document: no stylesheet, no font, no script, no image,
-  // nothing fetched over the network. Sizes are viewport-relative so the key
-  // text stays huge when the window is shared and scaled down.
+// Every page this server serves shares one document shell, so the 404 cannot
+// drift away from `/`: same palette, same type scale, same single <style> block.
+//
+// One self-contained document: no stylesheet, no font, no script, no image,
+// nothing fetched over the network. Sizes are viewport-relative so the key
+// text stays huge when the window is shared and scaled down.
+function renderShell({ identity, title, content }) {
+  const { bg, ink } = identity;
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>lantern ${escapeHtml(label.toLowerCase())} ${escapeHtml(figure)} (${escapeHtml(name)})</title>
+<title>${title}</title>
 <style>
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
@@ -141,16 +141,59 @@ function renderPage(identity) {
     opacity: 0.8;
     font-variant-numeric: tabular-nums;
   }
+  .path {
+    max-width: 90vw;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: clamp(0.9rem, 2.4vw, 2rem);
+    word-break: break-all;
+    opacity: 0.8;
+  }
+  .back {
+    margin-top: 2vh;
+    font-size: clamp(1rem, 2.6vw, 2.2rem);
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
 </style>
 </head>
 <body>
-  <div class="brand">LANTERN</div>
-  <div class="label">${escapeHtml(label)}</div>
-  <div class="figure">${escapeHtml(figure)}</div>
-  <div class="name">${escapeHtml(name)}</div>${footer}
+${content}
 </body>
 </html>
 `;
+}
+
+function renderPage(identity) {
+  const { name, label, figure, port, bench } = identity;
+  // When there is no bench number the port is already the headline figure, so
+  // repeating it underneath would just be noise.
+  const footer = bench === null ? '' : `\n  <div class="port">PORT ${escapeHtml(port)}</div>`;
+  return renderShell({
+    identity,
+    title: `lantern ${escapeHtml(label.toLowerCase())} ${escapeHtml(figure)} (${escapeHtml(name)})`,
+    content: `  <div class="brand">LANTERN</div>
+  <div class="label">${escapeHtml(label)}</div>
+  <div class="figure">${escapeHtml(figure)}</div>
+  <div class="name">${escapeHtml(name)}</div>${footer}`,
+  });
+}
+
+// The path is escaped, never decoded: whatever was asked for is shown back
+// verbatim as text, so a crafted path cannot inject markup into this page.
+function renderNotFound(identity, path) {
+  const shown = escapeHtml(path);
+  return renderShell({
+    identity,
+    title: `lantern 404 (${escapeHtml(identity.name)})`,
+    content: `  <div class="brand">LANTERN</div>
+  <div class="label">NOT FOUND</div>
+  <div class="figure">404</div>
+  <div class="path">${shown}</div>
+  <a class="back" href="/">BACK TO /</a>`,
+  });
 }
 
 const identity = resolveIdentity(process.env, process.cwd());
@@ -159,8 +202,13 @@ const server = http.createServer((req, res) => {
   const path = (req.url ?? '/').split('?')[0];
 
   if (path !== '/') {
-    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
-    res.end('not found\n');
+    const missing = renderNotFound(identity, path);
+    res.writeHead(404, {
+      'content-type': 'text/html; charset=utf-8',
+      'content-length': Buffer.byteLength(missing),
+      'cache-control': 'no-store',
+    });
+    res.end(req.method === 'HEAD' ? undefined : missing);
     return;
   }
 
