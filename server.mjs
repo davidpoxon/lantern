@@ -19,9 +19,14 @@ import http from 'node:http';
 
 const HOST = '127.0.0.1';
 const DEFAULT_PORT = 4700;
+// One ground for every instance in dark mode. The instance colour carries the
+// identity, so the background does not need to.
+const DARK_GROUND = '#0b0d10';
 
 // Fixed palette. A bench always lands on the same colour and the same word, so
-// "the amber one" means the same bench all session.
+// "the amber one" means the same bench all session. In light mode `bg` paints
+// the ground and `ink` the text. In dark mode the ground is a fixed near-black
+// and the instance colour becomes the text, so the identity still reads.
 const PALETTE = [
   { name: 'AMBER', bg: '#f08c00', ink: '#1c0f00' },
   { name: 'COBALT', bg: '#1546d4', ink: '#eaf0ff' },
@@ -32,6 +37,13 @@ const PALETTE = [
   { name: 'MAGENTA', bg: '#ab006c', ink: '#ffeaf6' },
   { name: 'SLATE', bg: '#2b3742', ink: '#eef4fa' },
 ];
+
+function lift(hex, amount) {
+  const value = Number.parseInt(hex.slice(1), 16);
+  const channels = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+  const lifted = channels.map((c) => Math.round(c + (255 - c) * amount));
+  return `#${lifted.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+}
 
 function readPort(env) {
   const raw = env.PORT ?? env.LANTERN_PORT ?? '';
@@ -58,12 +70,14 @@ function resolveIdentity(env, cwd) {
   // Whatever we know, it seeds the palette; the port keeps hand-started
   // instances distinct from each other.
   const seed = bench ?? port;
+  const entry = PALETTE[(seed - 1) % PALETTE.length];
   return {
     port,
     bench,
     label: bench === null ? 'PORT' : 'BENCH',
     figure: bench === null ? String(port) : String(bench),
-    ...PALETTE[(seed - 1) % PALETTE.length],
+    ...entry,
+    glow: lift(entry.bg, 0.55),
   };
 }
 
@@ -75,13 +89,14 @@ function escapeHtml(value) {
 }
 
 function renderPage(identity) {
-  const { name, bg, ink, label, figure, port, bench } = identity;
+  const { name, bg, ink, glow, label, figure, port, bench } = identity;
   // When there is no bench number the port is already the headline figure, so
   // repeating it underneath would just be noise.
   const footer = bench === null ? '' : `\n  <div class="port">PORT ${escapeHtml(port)}</div>`;
   // One self-contained document: no stylesheet, no font, no script, no image,
   // nothing fetched over the network. Sizes are viewport-relative so the key
-  // text stays huge when the window is shared and scaled down.
+  // text stays huge when the window is shared and scaled down, and both colour
+  // schemes are handled in the same inline block.
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -132,6 +147,12 @@ function renderPage(identity) {
     letter-spacing: 0.16em;
     text-indent: 0.16em;
     line-height: 1;
+  }
+  @media (prefers-color-scheme: dark) {
+    body {
+      background: ${DARK_GROUND};
+      color: ${glow};
+    }
   }
   .port {
     margin-top: 2vh;
