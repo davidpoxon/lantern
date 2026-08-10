@@ -23,3 +23,14 @@ tools:
     requires: lantern
 benches:
   max: 6
+integration:
+  plugin: github-com
+  sources:
+    Repository:
+      - externalId: davidpoxon/lantern
+        includeCodeQLAlerts: true
+        includeSecretScanningAlerts: true
+        includeDependabotAlerts: true
+    Project:
+      - externalId: davidpoxon/#2
+      - externalId: davidpoxon/#1
