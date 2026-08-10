@@ -38,15 +38,19 @@ The page has to be tellable apart from another instance at a glance, on a shared
 instance resolves an identity at startup. First match wins:
 
 1. `BENCH` / `ROUBO_BENCH` / `BENCH_NUMBER`, if set to a positive integer.
-2. A `bench-<N>` segment in the working directory, which is how worktrees are laid out at
-   `~/.roubo/workspaces/lantern/bench-<N>/`. This is the usual path, and it means an instance
-   identifies itself correctly with no configuration at all.
+2. A `bench-<N>` segment in the working directory, with or without a trailing slug, which is how
+   worktrees are laid out at `~/.roubo/workspaces/lantern/bench-<N>-<slug>/`. This is the usual
+   path, and it means an instance identifies itself correctly with no configuration at all.
 3. The port. Nothing is configured, but two instances on two ports still render differently.
 
 That identity picks a fixed colour and a fixed word from a small built-in palette, so the same
 bench is the same colour every time it starts. Run two instances to see it:
 
 ```bash
-PORT=4701 node server.mjs &
-PORT=4702 node server.mjs &
+BENCH=1 PORT=4701 node server.mjs &
+BENCH=2 PORT=4702 node server.mjs &
 ```
+
+Setting `BENCH` explicitly keeps the example honest in any directory. Run from inside a bench
+worktree both instances would derive the same bench number from the path, as they should, and the
+two pages would differ only in the port line.

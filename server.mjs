@@ -11,9 +11,9 @@
 //   ROUBO_BENCH alias for BENCH
 //
 // When no bench number is given, one is derived from the working directory
-// (a `bench-<N>` path segment, which is how Roubo lays worktrees out) and, as a
-// last resort, from the port. Two instances on two ports therefore always render
-// as two visibly different pages, even when started by hand.
+// (a `bench-<N>` path segment, slugged or not, which is how Roubo lays worktrees
+// out) and, as a last resort, from the port. Two instances on two ports therefore
+// always render as two visibly different pages, even when started by hand.
 
 import http from 'node:http';
 
@@ -44,7 +44,10 @@ function readBenchNumber(env, cwd) {
     const parsed = Number.parseInt(String(raw ?? '').trim(), 10);
     if (Number.isInteger(parsed) && parsed > 0) return parsed;
   }
-  const fromPath = /(?:^|[/\\])bench-(\d+)(?:[/\\]|$)/.exec(cwd);
+  // Bench directories are usually slugged (`bench-3-issue-815-...`), so the
+  // number is followed by a hyphen rather than by a separator or end-of-string.
+  // A word boundary matches both shapes and still rejects `bench-12abc`.
+  const fromPath = /(?:^|[/\\])bench-(\d+)\b/.exec(cwd);
   if (fromPath) return Number.parseInt(fromPath[1], 10);
   return null;
 }
