@@ -1,0 +1,76 @@
+{
+  "$schema": "https://roubo.dev/schema/work-units/v1.0.0.json",
+  "schemaVersion": "1.0.0",
+  "specSlug": "lantern",
+  "units": [
+    {
+      "id": "LAN-WU-001",
+      "title": "Create the lantern repository",
+      "type": "task",
+      "description": "Stand up lantern as a git repository with a README that says what it is, so there is something to register as a project and to open a workspace against.",
+      "acceptance_criteria": [
+        "The repository exists and carries a README describing the project in a couple of minutes of reading.",
+        "The repository has no third-party dependencies and no build step."
+      ],
+      "depends_on": [],
+      "implements": {
+        "requirement_ids": [],
+        "user_story_ids": [],
+        "test_case_ids": []
+      }
+    },
+    {
+      "id": "LAN-WU-002",
+      "title": "Serve the lantern page from a single-file server",
+      "type": "feature",
+      "description": "Write the whole runtime as one HTTP server file on built-ins only. It reads its port from the environment and serves a page that names which bench is serving it, so two running benches are tellable apart at a glance.",
+      "acceptance_criteria": [
+        "The server runs with a single command and needs no install step.",
+        "It reads its listening port from the environment.",
+        "GET / returns a page that identifies the instance serving it.",
+        "Two instances on different ports render visibly different pages."
+      ],
+      "depends_on": ["LAN-WU-001"],
+      "implements": {
+        "requirement_ids": ["LAN-FR-001", "LAN-FR-002"],
+        "user_story_ids": ["LAN-US-001"],
+        "test_case_ids": ["LAN-TC-001", "LAN-TC-002", "LAN-TC-004"]
+      }
+    },
+    {
+      "id": "LAN-WU-003",
+      "title": "Register lantern and declare no bench setup",
+      "type": "task",
+      "description": "Add the project configuration that registers lantern, declares one process component and a port base, and deliberately declares no bench setup command, so opening a workspace is bounded by git alone.",
+      "acceptance_criteria": [
+        "The configuration declares the project, its layout and its bench ceiling.",
+        "No bench setup key appears anywhere in the file.",
+        "Exactly one process component is declared, with a command that runs the server."
+      ],
+      "depends_on": ["LAN-WU-002"],
+      "implements": {
+        "requirement_ids": ["LAN-FR-003"],
+        "user_story_ids": ["LAN-US-002"],
+        "test_case_ids": ["LAN-TC-003"]
+      }
+    },
+    {
+      "id": "LAN-WU-004",
+      "title": "Verify lantern before sign-off",
+      "type": "task",
+      "kind": "verify",
+      "description": "The verification gate for lantern. Its gating set is the human-verifiable behaviour the delivery units above are on the hook for: the server answers on its port, two benches are tellable apart, and the configuration declares no bench setup. The gate holds until each of those has been verified by hand.",
+      "acceptance_criteria": [
+        "Every gating case has been verified against the running project.",
+        "The gate reports passed only once no gating case is left unresolved."
+      ],
+      "depends_on": ["LAN-WU-002", "LAN-WU-003"],
+      "implements": {
+        "requirement_ids": ["LAN-FR-001", "LAN-FR-002", "LAN-FR-003"],
+        "user_story_ids": ["LAN-US-001", "LAN-US-002"],
+        "test_case_ids": ["LAN-TC-001", "LAN-TC-002", "LAN-TC-003"]
+      },
+      "covers": ["LAN-WU-001", "LAN-WU-002", "LAN-WU-003"]
+    }
+  ]
+}

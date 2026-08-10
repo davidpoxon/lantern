@@ -1,0 +1,152 @@
+{
+  "$schema": "https://roubo.dev/schema/testbench/test-cases/v1.2.0.json",
+  "schemaVersion": "1.2.0",
+  "specSlug": "lantern",
+  "cases": [
+    {
+      "id": "LAN-TC-001",
+      "title": "The server answers on the port it was given",
+      "area": "server",
+      "level": 1,
+      "type": "functional",
+      "preconditions": [
+        "A lantern workspace exists",
+        "The server has been started with a port supplied in the environment"
+      ],
+      "steps": [
+        {
+          "id": "S001",
+          "instruction": "Start the server with a port supplied in the environment",
+          "observations": [
+            {
+              "id": "S001-O01",
+              "expected": "the process stays up and reports the port it is listening on"
+            },
+            {
+              "id": "S001-O02",
+              "expected": "no install step was needed before starting it"
+            }
+          ]
+        },
+        {
+          "id": "S002",
+          "instruction": "Request GET / on that port",
+          "observations": [
+            {
+              "id": "S002-O01",
+              "expected": "the response status is 200"
+            },
+            {
+              "id": "S002-O02",
+              "expected": "the response body is an HTML page"
+            }
+          ]
+        }
+      ],
+      "tags": ["smoke", "server"],
+      "linked_requirement_ids": ["LAN-FR-001"],
+      "linked_user_story_ids": ["LAN-US-001"]
+    },
+    {
+      "id": "LAN-TC-002",
+      "title": "Two running instances render visibly different pages",
+      "area": "server",
+      "level": 1,
+      "type": "functional",
+      "preconditions": ["Two lantern benches are running on different ports"],
+      "steps": [
+        {
+          "id": "S001",
+          "instruction": "Open the page served by the first bench",
+          "observations": [
+            {
+              "id": "S001-O01",
+              "expected": "the page names which bench is serving it"
+            }
+          ]
+        },
+        {
+          "id": "S002",
+          "instruction": "Open the page served by the second bench beside it",
+          "observations": [
+            {
+              "id": "S002-O01",
+              "expected": "the two pages are tellable apart at a glance"
+            },
+            {
+              "id": "S002-O02",
+              "expected": "the identifying text stays readable at laptop resolution"
+            }
+          ]
+        }
+      ],
+      "tags": ["server", "presentation"],
+      "linked_requirement_ids": ["LAN-FR-002"],
+      "linked_user_story_ids": ["LAN-US-001"]
+    },
+    {
+      "id": "LAN-TC-003",
+      "title": "The project configuration declares no bench setup command",
+      "area": "configuration",
+      "level": 2,
+      "type": "structural",
+      "preconditions": ["lantern carries a .roubo/roubo.yaml"],
+      "steps": [
+        {
+          "id": "S001",
+          "instruction": "Read .roubo/roubo.yaml top to bottom",
+          "observations": [
+            {
+              "id": "S001-O01",
+              "expected": "no benches.setup key appears anywhere in the file"
+            },
+            {
+              "id": "S001-O02",
+              "expected": "exactly one process component is declared"
+            }
+          ]
+        },
+        {
+          "id": "S002",
+          "instruction": "Check the declared dependencies of the project",
+          "observations": [
+            {
+              "id": "S002-O01",
+              "expected": "no third-party runtime dependency is declared"
+            }
+          ]
+        }
+      ],
+      "tags": ["config", "smoke"],
+      "linked_requirement_ids": ["LAN-FR-003"],
+      "linked_user_story_ids": ["LAN-US-002"]
+    },
+    {
+      "id": "LAN-TC-004",
+      "title": "A malformed request is refused without taking the server down",
+      "area": "server",
+      "level": 3,
+      "type": "negative",
+      "preconditions": ["A lantern server is running"],
+      "steps": [
+        {
+          "id": "S001",
+          "instruction": "Request a path the server does not serve",
+          "observations": [
+            {
+              "id": "S001-O01",
+              "expected": "the response is a 404 rather than a crash"
+            },
+            {
+              "id": "S001-O02",
+              "expected": "a following request to GET / still succeeds"
+            }
+          ]
+        }
+      ],
+      "tags": ["negative", "server"],
+      "linked_requirement_ids": ["LAN-FR-001"],
+      "linked_user_story_ids": []
+    }
+  ]
+}
