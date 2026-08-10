@@ -14,11 +14,18 @@
 // (a `bench-<N>` path segment, slugged or not, which is how Roubo lays worktrees
 // out) and, as a last resort, from the port. Two instances on two ports therefore
 // always render as two visibly different pages, even when started by hand.
+//
+// Every request is logged to stdout as one line, so a supervisor capturing the
+// process output can see what an instance is actually serving. Listen failures
+// still go to stderr.
 
 import http from 'node:http';
 
 const HOST = '127.0.0.1';
 const DEFAULT_PORT = 4700;
+// Headers set through writeHead are not readable back off the response, so the
+// size that went out is stashed here for the log line instead of re-derived.
+const BYTES = Symbol('bytes');
 
 // Fixed palette. A bench always lands on the same colour and the same word, so
 // "the amber one" means the same bench all session.
@@ -65,6 +72,35 @@ function resolveIdentity(env, cwd) {
     figure: bench === null ? String(port) : String(bench),
     ...PALETTE[(seed - 1) % PALETTE.length],
   };
+}
+
+function send(req, res, status, contentType, body, extraHeaders = {}) {
+  const bytes = Buffer.byteLength(body);
+  res[BYTES] = bytes;
+  res.writeHead(status, {
+    'content-type': contentType,
+    'content-length': bytes,
+    'cache-control': 'no-store',
+    ...extraHeaders,
+  });
+  // HEAD describes the body without sending it, so the count above is still the
+  // right one to log: it is what content-length promised.
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+
+function formatLogLine(identity, req, res, elapsedMs) {
+  // One request per line, fixed order, no multi-line entries, so the pane stays
+  // greppable when several instances interleave into the same capture.
+  const who = identity.bench === null ? `port ${identity.port}` : `bench ${identity.bench}`;
+  return [
+    new Date().toISOString(),
+    `lantern[${who}]`,
+    String(req.method ?? '-').padEnd(4),
+    (req.url ?? '/').split('?')[0],
+    String(res.statusCode),
+    `${res[BYTES] ?? 0}B`,
+    `${elapsedMs.toFixed(1)}ms`,
+  ].join(' ');
 }
 
 function escapeHtml(value) {
@@ -156,27 +192,29 @@ function renderPage(identity) {
 const identity = resolveIdentity(process.env, process.cwd());
 
 const server = http.createServer((req, res) => {
+  const startedAt = process.hrtime.bigint();
+  // On finish rather than up front: the status and the byte count are only
+  // settled once the response has gone out.
+  res.on('finish', () => {
+    const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
+    console.log(formatLogLine(identity, req, res, elapsedMs));
+  });
+
   const path = (req.url ?? '/').split('?')[0];
 
   if (path !== '/') {
-    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
-    res.end('not found\n');
+    send(req, res, 404, 'text/plain; charset=utf-8', 'not found\n');
     return;
   }
 
   if (req.method !== 'GET' && req.method !== 'HEAD') {
-    res.writeHead(405, { allow: 'GET, HEAD', 'content-type': 'text/plain; charset=utf-8' });
-    res.end('method not allowed\n');
+    send(req, res, 405, 'text/plain; charset=utf-8', 'method not allowed\n', {
+      allow: 'GET, HEAD',
+    });
     return;
   }
 
-  const body = renderPage(identity);
-  res.writeHead(200, {
-    'content-type': 'text/html; charset=utf-8',
-    'content-length': Buffer.byteLength(body),
-    'cache-control': 'no-store',
-  });
-  res.end(req.method === 'HEAD' ? undefined : body);
+  send(req, res, 200, 'text/html; charset=utf-8', renderPage(identity));
 });
 
 server.on('error', (err) => {
