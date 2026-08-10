@@ -14,11 +14,15 @@
 // (a `bench-<N>` path segment, slugged or not, which is how Roubo lays worktrees
 // out) and, as a last resort, from the port. Two instances on two ports therefore
 // always render as two visibly different pages, even when started by hand.
+//
+// The page also shows how long the instance has been up, measured from server
+// start rather than from first request, so an idle bench still counts.
 
 import http from 'node:http';
 
 const HOST = '127.0.0.1';
 const DEFAULT_PORT = 4700;
+const STARTED_AT = Date.now();
 
 // Fixed palette. A bench always lands on the same colour and the same word, so
 // "the amber one" means the same bench all session.
@@ -67,6 +71,16 @@ function resolveIdentity(env, cwd) {
   };
 }
 
+function formatUptime(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const seconds = total % 60;
+  const minutes = Math.floor(total / 60) % 60;
+  const hours = Math.floor(total / 3600);
+  if (hours) return hours + 'h ' + String(minutes).padStart(2, '0') + 'm';
+  if (minutes) return minutes + 'm ' + String(seconds).padStart(2, '0') + 's';
+  return seconds + 's';
+}
+
 function escapeHtml(value) {
   return String(value).replace(
     /[&<>"']/g,
@@ -79,9 +93,10 @@ function renderPage(identity) {
   // When there is no bench number the port is already the headline figure, so
   // repeating it underneath would just be noise.
   const footer = bench === null ? '' : `\n  <div class="port">PORT ${escapeHtml(port)}</div>`;
-  // One self-contained document: no stylesheet, no font, no script, no image,
-  // nothing fetched over the network. Sizes are viewport-relative so the key
-  // text stays huge when the window is shared and scaled down.
+  // One self-contained document: no stylesheet, no font, no image, and the one
+  // script is inline, so nothing is fetched over the network. Sizes are
+  // viewport-relative so the key text stays huge when the window is shared and
+  // scaled down.
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -141,6 +156,16 @@ function renderPage(identity) {
     opacity: 0.8;
     font-variant-numeric: tabular-nums;
   }
+  /* Deliberately smaller than .port: the bench number and the palette name stay
+     the headline, and this is a detail read second. */
+  .uptime {
+    margin-top: 0.6vh;
+    font-size: clamp(0.85rem, 2vw, 1.6rem);
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    opacity: 0.65;
+    font-variant-numeric: tabular-nums;
+  }
 </style>
 </head>
 <body>
@@ -148,6 +173,17 @@ function renderPage(identity) {
   <div class="label">${escapeHtml(label)}</div>
   <div class="figure">${escapeHtml(figure)}</div>
   <div class="name">${escapeHtml(name)}</div>${footer}
+  <div class="uptime" id="uptime">up ${escapeHtml(formatUptime(Date.now() - STARTED_AT))}</div>
+<script>
+  // The server's own formatter, serialised into the page, so the ticking value
+  // and the rendered one cannot drift apart.
+  const formatUptime = ${formatUptime.toString()};
+  const startedAt = ${STARTED_AT};
+  const el = document.getElementById('uptime');
+  setInterval(() => {
+    el.textContent = 'up ' + formatUptime(Date.now() - startedAt);
+  }, 1000);
+</script>
 </body>
 </html>
 `;
