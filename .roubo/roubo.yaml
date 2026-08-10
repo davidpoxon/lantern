@@ -21,6 +21,10 @@ tools:
     icon: globe
     url: "{{urls.lantern}}"
     requires: lantern
+  - type: shell
+    name: VS Code
+    icon: code
+    command: 'code "{{workspace}}" || open -a "Visual Studio Code" "{{workspace}}"'
 benches:
   max: 6
 integration:
