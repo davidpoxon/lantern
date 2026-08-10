@@ -14,11 +14,14 @@
 // (a `bench-<N>` path segment, slugged or not, which is how Roubo lays worktrees
 // out) and, as a last resort, from the port. Two instances on two ports therefore
 // always render as two visibly different pages, even when started by hand.
+//
+// Routes: GET / serves the page, GET /health reports the same identity as JSON.
 
 import http from 'node:http';
 
 const HOST = '127.0.0.1';
 const DEFAULT_PORT = 4700;
+const STARTED_AT = Date.now();
 
 // Fixed palette. A bench always lands on the same colour and the same word, so
 // "the amber one" means the same bench all session.
@@ -141,6 +144,14 @@ function renderPage(identity) {
     opacity: 0.8;
     font-variant-numeric: tabular-nums;
   }
+  .health {
+    margin-top: 1vh;
+    font-size: clamp(0.8rem, 1.8vw, 1.4rem);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    opacity: 0.65;
+  }
+  .health a { color: inherit; }
 </style>
 </head>
 <body>
@@ -148,15 +159,49 @@ function renderPage(identity) {
   <div class="label">${escapeHtml(label)}</div>
   <div class="figure">${escapeHtml(figure)}</div>
   <div class="name">${escapeHtml(name)}</div>${footer}
+  <div class="health"><a href="/health">/health</a></div>
 </body>
 </html>
 `;
+}
+
+function renderHealth(identity) {
+  // Flat and short on purpose: this gets read by a person about as often as by
+  // a supervisor, so it should fit on one screen without folding.
+  return `${JSON.stringify(
+    {
+      status: 'ok',
+      bench: identity.bench,
+      port: identity.port,
+      palette: identity.name,
+      uptimeSeconds: Math.floor((Date.now() - STARTED_AT) / 1000),
+    },
+    null,
+    2,
+  )}\n`;
 }
 
 const identity = resolveIdentity(process.env, process.cwd());
 
 const server = http.createServer((req, res) => {
   const path = (req.url ?? '/').split('?')[0];
+
+  if (path === '/health') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { allow: 'GET, HEAD', 'content-type': 'text/plain; charset=utf-8' });
+      res.end('method not allowed\n');
+      return;
+    }
+
+    const health = renderHealth(identity);
+    res.writeHead(200, {
+      'content-type': 'application/json; charset=utf-8',
+      'content-length': Buffer.byteLength(health),
+      'cache-control': 'no-store',
+    });
+    res.end(req.method === 'HEAD' ? undefined : health);
+    return;
+  }
 
   if (path !== '/') {
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
